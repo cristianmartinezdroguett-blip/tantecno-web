@@ -190,6 +190,9 @@ a{text-decoration:none;color:inherit}
 .small-note{margin-top:14px;font-size:12px;color:var(--soft);line-height:1.6}
 .login-msg{min-height:18px;font-size:13px;color:transparent;font-weight:500;margin-top:-4px;transition:.15s}
 .login-msg.error{color:#ff6e6e}
+.login-msg.ok{color:var(--green)}
+[hidden]{display:none!important}
+.link-btn{background:none;border:0;padding:0;margin-top:14px;color:var(--blue2);font:inherit;font-size:13px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;justify-self:start}
 @media (max-width:980px){
   .hero-grid,.split,.contact-box,.footer-top{grid-template-columns:1fr}
   .grid-3{grid-template-columns:1fr}
@@ -220,7 +223,7 @@ a{text-decoration:none;color:inherit}
   <div class="login-panel">
     <div class="badge">Acceso interno</div>
     <h1>Portal técnico Tantecno</h1>
-    <p>Ingresa tus credenciales para acceder al panel interno.</p>
+    <p id="login-intro">Ingresa tus credenciales para acceder al panel interno.</p>
     <div class="form" id="login-form">
       <div class="field">
         <label>Email</label>
@@ -232,6 +235,28 @@ a{text-decoration:none;color:inherit}
       </div>
       <div id="login-msg" class="login-msg"></div>
       <button class="btn btn-primary" type="button" id="btn-login">Ingresar</button>
+      <button type="button" class="link-btn" id="btn-olvide">¿Olvidaste tu contraseña?</button>
+    </div>
+    <div class="form" id="reset-form" hidden>
+      <div class="field">
+        <label>Email de tu cuenta</label>
+        <input type="email" id="r-email" autocomplete="username" placeholder="tu@email.com">
+      </div>
+      <div id="reset-msg" class="login-msg"></div>
+      <button class="btn btn-primary" type="button" id="btn-reset">Enviar enlace de recuperación</button>
+      <button type="button" class="link-btn" id="btn-volver">Volver a ingresar</button>
+    </div>
+    <div class="form" id="newpass-form" hidden>
+      <div class="field">
+        <label>Nueva contraseña</label>
+        <input type="password" id="n-pass" autocomplete="new-password" placeholder="Mínimo 8 caracteres">
+      </div>
+      <div class="field">
+        <label>Repite la contraseña</label>
+        <input type="password" id="n-pass2" autocomplete="new-password" placeholder="••••••••">
+      </div>
+      <div id="newpass-msg" class="login-msg"></div>
+      <button class="btn btn-primary" type="button" id="btn-newpass">Guardar contraseña</button>
     </div>
     <div class="small-note">Acceso restringido. Si no eres parte del equipo Tantecno, vuelve al sitio público.</div>
     <div class="actions" style="margin-top:18px">
@@ -269,10 +294,106 @@ a{text-decoration:none;color:inherit}
     return
   }
 
-  // Si ya hay sesión válida, saltarse el form
-  window.tantecnoAuth.getUser().then(function(user){
-    if(user)window.location.replace(obtenerRedirect())
+  // ──── RECUPERACIÓN DE CONTRASEÑA ────
+  // El enlace del correo vuelve a esta página con #...type=recovery (flujo implícito)
+  // o dispara el evento PASSWORD_RECOVERY (flujo PKCE). En ambos casos se muestra
+  // el formulario de nueva contraseña y NO se redirige al panel.
+  // Se lee el hash ahora, antes de que supabase-js lo limpie.
+  const sb=window.tantecnoAuth.sb
+  const hashInicial=window.location.hash||''
+  let modoRecuperacion=/type=recovery/.test(hashInicial)
+  const enlaceConError=/error_code=|[#&]error=/.test(hashInicial)
+
+  const intro=document.getElementById('login-intro')
+  const vistas={
+    login:{form:document.getElementById('login-form'),texto:'Ingresa tus credenciales para acceder al panel interno.'},
+    reset:{form:document.getElementById('reset-form'),texto:'Te enviaremos un enlace para crear una nueva contraseña.'},
+    newpass:{form:document.getElementById('newpass-form'),texto:'Crea tu nueva contraseña.'}
+  }
+  function mostrarVista(nombre){
+    Object.keys(vistas).forEach(function(k){vistas[k].form.hidden=(k!==nombre)})
+    intro.textContent=vistas[nombre].texto
+  }
+  function ponerMsg(el,texto,tipo){el.textContent=texto;el.classList.remove('error','ok');if(tipo)el.classList.add(tipo)}
+
+  sb.auth.onAuthStateChange(function(evento){
+    // Sin await aquí: supabase-js recomienda no llamar a la API dentro de este callback.
+    if(evento==='PASSWORD_RECOVERY'){modoRecuperacion=true;mostrarVista('newpass')}
   })
+
+  if(modoRecuperacion)mostrarVista('newpass')
+  else if(enlaceConError){
+    mostrarVista('reset')
+    ponerMsg(document.getElementById('reset-msg'),'El enlace expiró o ya se usó. Pide uno nuevo.','error')
+  }
+
+  // Si ya hay sesión válida, saltarse el form (salvo que venga del enlace de recuperación)
+  window.tantecnoAuth.getUser().then(function(user){
+    if(user&&!modoRecuperacion)window.location.replace(obtenerRedirect())
+  })
+
+  const inpR=document.getElementById('r-email')
+  const btnR=document.getElementById('btn-reset')
+  const msgR=document.getElementById('reset-msg')
+  async function enviarEnlace(){
+    ponerMsg(msgR,'')
+    const email=(inpR.value||'').trim()
+    if(!email){ponerMsg(msgR,'Ingresa tu email.','error');inpR.focus();return}
+    btnR.disabled=true
+    btnR.textContent='Enviando…'
+    try{
+      // Vuelve a esta misma página; debe estar en Redirect URLs de Supabase Auth.
+      const redirectTo=window.location.origin+window.location.pathname
+      const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:redirectTo})
+      if(error)throw error
+      ponerMsg(msgR,'Si el email está registrado, te llegará un enlace en unos minutos. Revisa también spam.','ok')
+    }catch(e){
+      const m=(e&&e.message)||String(e)
+      ponerMsg(msgR,/rate|seconds|too many/i.test(m)?'Espera un momento antes de pedir otro enlace.':'No se pudo enviar el enlace: '+m,'error')
+    }finally{
+      btnR.disabled=false
+      btnR.textContent='Enviar enlace de recuperación'
+    }
+  }
+
+  const inpN=document.getElementById('n-pass')
+  const inpN2=document.getElementById('n-pass2')
+  const btnN=document.getElementById('btn-newpass')
+  const msgN=document.getElementById('newpass-msg')
+  async function guardarNuevaPass(){
+    ponerMsg(msgN,'')
+    const p1=inpN.value||'',p2=inpN2.value||''
+    if(p1.length<8){ponerMsg(msgN,'Usa al menos 8 caracteres.','error');inpN.focus();return}
+    if(p1!==p2){ponerMsg(msgN,'Las contraseñas no coinciden.','error');inpN2.focus();return}
+    btnN.disabled=true
+    btnN.textContent='Guardando…'
+    try{
+      const {error}=await sb.auth.updateUser({password:p1})
+      if(error)throw error
+      ponerMsg(msgN,'Contraseña actualizada. Entrando…','ok')
+      setTimeout(function(){window.location.replace(obtenerRedirect())},900)
+    }catch(e){
+      btnN.disabled=false
+      btnN.textContent='Guardar contraseña'
+      const m=((e&&e.message)||String(e)).replace(/[.!\s]+$/,'')
+      ponerMsg(msgN,/session missing/i.test(m)
+        ?'El enlace no tiene una sesión activa (puede haber expirado). Pide uno nuevo.'
+        :'No se pudo guardar: '+m+'.','error')
+    }
+  }
+
+  document.getElementById('btn-olvide').addEventListener('click',function(){
+    inpR.value=(document.getElementById('f-email').value||'').trim()
+    ponerMsg(msgR,'')
+    mostrarVista('reset')
+    inpR.focus()
+  })
+  document.getElementById('btn-volver').addEventListener('click',function(){mostrarVista('login')})
+  btnR.addEventListener('click',enviarEnlace)
+  inpR.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();enviarEnlace()}})
+  btnN.addEventListener('click',guardarNuevaPass)
+  inpN.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inpN2.focus()}})
+  inpN2.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();guardarNuevaPass()}})
 
   const inpE=document.getElementById('f-email')
   const inpP=document.getElementById('f-pass')
