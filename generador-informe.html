@@ -408,7 +408,7 @@ table.ct .dscrow td{background:#f0fdf4;color:#166534;font-size:9.5px;}
     <div class="svc-sel-wrap" id="svc-sel"><div class="no-svc">Ninguno agregado aún</div></div>
     <label class="diag-toggle" style="display:flex;align-items:center;gap:8px;padding:8px 10px;margin-bottom:6px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;cursor:pointer;font-size:12px;color:var(--text2);user-select:none;">
       <input type="checkbox" id="chk-diag" style="margin:0;cursor:pointer;">
-      <span>Descontar diagnóstico previo (–$29.900)</span>
+      <span>Descontar diagnóstico previo (–<span id="diag-monto">$35.990</span>)</span>
     </label>
     <div class="dsc-row" style="margin-bottom:8px;">
       <label>Descuento</label>
@@ -526,8 +526,8 @@ table.ct .dscrow td{background:#f0fdf4;color:#166534;font-size:9.5px;}
 <div class="modal-overlay" id="modal-insumo" style="display:none;">
   <div class="modal-box">
     <div class="modal-title" id="modal-title">Pantalla 14" HD</div>
-    <div class="modal-sub">Ingresa el costo del panel para calcular el precio final con tu margen.</div>
-    <div class="modal-label">Costo del panel (lo que pagas tú)</div>
+    <div class="modal-sub">Ingresa el costo del panel para calcular el precio final (IVA incluido) con tu margen.</div>
+    <div class="modal-label">Costo del panel con IVA (lo que pagas tú)</div>
     <input class="modal-input" id="modal-costo" type="number" placeholder="Ej: 65000" min="0" step="1000" oninput="calcModal()">
     <div class="modal-calc" id="modal-result">Ingresa el costo para ver el precio final</div>
     <div class="modal-btns">
@@ -581,40 +581,41 @@ table.ct .dscrow td{background:#f0fdf4;color:#166534;font-size:9.5px;}
 
 <script>
 // ═══ CATÁLOGO DESDE localStorage (o fallback hardcoded) ═══
+// Todos los precios del catálogo son FINALES, con IVA incluido (decisión 29-nov-2026).
 // El catálogo se gestiona desde catalogo.html (agregar, editar, eliminar con papelera 30 días).
 // En primera ejecución, se migra este fallback hardcoded a localStorage.
 // Si el usuario edita el catálogo en catalogo.html, los cambios se reflejan aquí automáticamente.
 const CAT_FALLBACK=[
-  {id:"diag",n:"Diagnóstico técnico",aiNota:"descontable si aprueba",d:"Evaluación completa del equipo. Se descuenta del total si el cliente aprueba la intervención",p:29900},
-  {id:"fmt",n:"Formateo Windows 11",aiNota:"respaldo completo incluido",d:"Instalación limpia SO, drivers, Chrome, PDF Reader, antivirus Windows Defender. Respaldo completo de información local incluido (excluye archivos solo en nube sin copia local)",p:45000},
-  {id:"fmt_rb_extra",n:"Respaldo adicional sobre 30 GB",aiNota:"por tramo",d:"Por cada 30 GB adicionales de respaldo que superen la capacidad del equipo",p:5000},
-  {id:"mant_normal",n:"Limpieza interna + pasta térmica",aiNota:"normal",d:"Notebook o PC normal: limpieza interna completa, cambio pasta disipadora CPU, reapriete de placa",p:25000},
-  {id:"mant_gamer",n:"Limpieza interna + pasta térmica + thermal pads (gamer)",d:"Equipos de alto rendimiento: limpieza completa, pasta CPU y GPU, thermal pads",p:40000},
-  {id:"ssd_s240",n:"SSD SATA 240 GB + Windows 11",d:"SSD nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:110000},
-  {id:"ssd_s500",n:"SSD SATA 500 GB + Windows 11",d:"SSD nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:135000},
-  {id:"ssd_s1tb",n:"SSD SATA 1 TB + Windows 11",d:"SSD nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:205000},
-  {id:"nvme_256",n:"NVMe 256 GB + Windows 11",d:"NVMe nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:115000},
-  {id:"nvme_500",n:"NVMe 500 GB + Windows 11",d:"NVMe nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:140000},
-  {id:"nvme_1tb",n:"NVMe 1 TB + Windows 11",d:"NVMe nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:205000},
-  {id:"ssd_s240_mig",n:"SSD SATA 240 GB + migración",d:"SSD nuevo + clonación conservando configuración actual. Recomendado HDD a SSD. Plazo 3-5 días hábiles",p:125000},
-  {id:"ssd_s500_mig",n:"SSD SATA 500 GB + migración",d:"SSD nuevo + clonación conservando configuración actual. Plazo 3-5 días hábiles",p:150000},
-  {id:"ssd_s1tb_mig",n:"SSD SATA 1 TB + migración",d:"SSD nuevo + clonación conservando configuración actual. Plazo 3-5 días hábiles",p:220000},
-  {id:"nvme_256_mig",n:"NVMe 256 GB + migración",d:"NVMe nuevo + clonación conservando configuración actual. Plazo 3-5 días hábiles",p:130000},
-  {id:"nvme_500_mig",n:"NVMe 500 GB + migración",d:"NVMe nuevo + clonación conservando configuración actual. Plazo 3-5 días hábiles",p:155000},
-  {id:"nvme_1tb_mig",n:"NVMe 1 TB + migración",d:"NVMe nuevo + clonación conservando configuración actual. Plazo 3-5 días hábiles",p:220000},
-  {id:"ram_4gb",n:"Módulo RAM 4 GB DDR4",d:"RAM 4 GB DDR4 3200 MHz + instalación. Suma a slot libre o reemplaza según equipo. Plazo 3-5 días hábiles",p:55000},
-  {id:"ram_8gb",n:"Módulo RAM 8 GB DDR4",d:"RAM 8 GB DDR4 3200 MHz + instalación. Suma a slot libre o reemplaza según equipo. Plazo 3-5 días hábiles",p:100000},
-  {id:"ram_16gb",n:"Módulo RAM 16 GB DDR4",d:"RAM 16 GB DDR4 3200 MHz + instalación. Suma a slot libre o reemplaza según equipo. Plazo 3-5 días hábiles",p:180000},
-  {id:"macos_inst",n:"Reinstalación macOS",d:"Última versión macOS compatible con el equipo + respaldo completo información local",p:55000},
-  {id:"macos_rb",n:"Reinstalación macOS con respaldo extendido",d:"Última versión macOS compatible + respaldo completo hasta 30 GB información local",p:65000},
-  {id:"pantalla_hd",n:"Pantalla 14\" HD + instalación",d:"Panel HD nuevo instalado. Incluye insumo y mano de obra",p:105000,insumo:true},
-  {id:"pantalla_fhd",n:"Pantalla 14\" Full HD + instalación",d:"Panel Full HD nuevo instalado. Incluye insumo y mano de obra",p:115000,insumo:true},
-  {id:"pantalla_fhd_premium",n:"Pantalla 14\" Full HD alta gama + instalación",d:"Panel Full HD alta gama instalado. Incluye insumo y mano de obra",p:145000,insumo:true},
-  {id:"pantalla_156_hd",n:"Pantalla 15.6\" HD + instalación",d:"Panel HD nuevo instalado. Valor incluye insumo y mano de obra",p:110000},
-  {id:"pantalla_156_fhd",n:"Pantalla 15.6\" Full HD + instalación",d:"Panel Full HD nuevo instalado. Valor incluye insumo y mano de obra",p:120000},
-  {id:"pantalla_156_premium",n:"Pantalla 15.6\" Full HD alta gama + instalación",d:"Panel Full HD alta gama instalado. Valor incluye insumo y mano de obra",p:150000},
-  {id:"bisagra_rep",n:"Reparación bisagra",d:"Adhesivo epóxico de alta resistencia — solución estructural funcional, no estética. Se advierte uso cuidadoso posterior",p:25000},
-  {id:"testeo",n:"Testeo exhaustivo completo",aiNombre:"Diagnóstico avanzado con testeo de hardware",d:"AIDA64 estrés térmico, MemTest64 RAM, CrystalDiskMark almacenamiento, benchmark gráfico, monitoreo HWMonitor",p:70000},
+  {id:"diag",n:"Diagnóstico técnico",aiNota:"descontable si aprueba",d:"Evaluación completa del equipo. Se descuenta del total si el cliente aprueba la intervención",p:35990},
+  {id:"fmt",n:"Formateo Windows 11",aiNota:"respaldo completo incluido",d:"Instalación limpia SO, drivers, Chrome, PDF Reader, antivirus Windows Defender. Respaldo completo de información local incluido (excluye archivos solo en nube sin copia local)",p:53550},
+  {id:"fmt_rb_extra",n:"Respaldo adicional sobre 30 GB",aiNota:"por tramo",d:"Por cada 30 GB adicionales de respaldo que superen la capacidad del equipo",p:5950},
+  {id:"mant_normal",n:"Limpieza interna + pasta térmica",aiNota:"normal",d:"Notebook o PC normal: limpieza interna completa, cambio pasta disipadora CPU, reapriete de placa",p:29750},
+  {id:"mant_gamer",n:"Limpieza interna + pasta térmica + thermal pads (gamer)",d:"Equipos de alto rendimiento: limpieza completa, pasta CPU y GPU, thermal pads",p:47600},
+  {id:"ssd_s240",n:"SSD SATA 240 GB + Windows 11",d:"SSD nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:130900},
+  {id:"ssd_s500",n:"SSD SATA 500 GB + Windows 11",d:"SSD nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:160650},
+  {id:"ssd_s1tb",n:"SSD SATA 1 TB + Windows 11",d:"SSD nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:243950},
+  {id:"nvme_256",n:"NVMe 256 GB + Windows 11",d:"NVMe nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:136850},
+  {id:"nvme_500",n:"NVMe 500 GB + Windows 11",d:"NVMe nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:166600},
+  {id:"nvme_1tb",n:"NVMe 1 TB + Windows 11",d:"NVMe nuevo + instalación limpia SO, drivers, Chrome, PDF Reader, antivirus. Plazo 3-5 días hábiles, sujeto a disponibilidad",p:243950},
+  {id:"ssd_s240_mig",n:"SSD SATA 240 GB + migración",d:"SSD nuevo + clonación conservando configuración actual. Recomendado HDD a SSD. Plazo 3-5 días hábiles",p:148750},
+  {id:"ssd_s500_mig",n:"SSD SATA 500 GB + migración",d:"SSD nuevo + clonación conservando configuración actual. Plazo 3-5 días hábiles",p:178500},
+  {id:"ssd_s1tb_mig",n:"SSD SATA 1 TB + migración",d:"SSD nuevo + clonación conservando configuración actual. Plazo 3-5 días hábiles",p:261800},
+  {id:"nvme_256_mig",n:"NVMe 256 GB + migración",d:"NVMe nuevo + clonación conservando configuración actual. Plazo 3-5 días hábiles",p:154700},
+  {id:"nvme_500_mig",n:"NVMe 500 GB + migración",d:"NVMe nuevo + clonación conservando configuración actual. Plazo 3-5 días hábiles",p:184450},
+  {id:"nvme_1tb_mig",n:"NVMe 1 TB + migración",d:"NVMe nuevo + clonación conservando configuración actual. Plazo 3-5 días hábiles",p:261800},
+  {id:"ram_4gb",n:"Módulo RAM 4 GB DDR4",d:"RAM 4 GB DDR4 3200 MHz + instalación. Suma a slot libre o reemplaza según equipo. Plazo 3-5 días hábiles",p:65450},
+  {id:"ram_8gb",n:"Módulo RAM 8 GB DDR4",d:"RAM 8 GB DDR4 3200 MHz + instalación. Suma a slot libre o reemplaza según equipo. Plazo 3-5 días hábiles",p:119000},
+  {id:"ram_16gb",n:"Módulo RAM 16 GB DDR4",d:"RAM 16 GB DDR4 3200 MHz + instalación. Suma a slot libre o reemplaza según equipo. Plazo 3-5 días hábiles",p:214200},
+  {id:"macos_inst",n:"Reinstalación macOS",d:"Última versión macOS compatible con el equipo + respaldo completo información local",p:65450},
+  {id:"macos_rb",n:"Reinstalación macOS con respaldo extendido",d:"Última versión macOS compatible + respaldo completo hasta 30 GB información local",p:77350},
+  {id:"pantalla_hd",n:"Pantalla 14\" HD + instalación",d:"Panel HD nuevo instalado. Incluye insumo y mano de obra",p:124950,insumo:true},
+  {id:"pantalla_fhd",n:"Pantalla 14\" Full HD + instalación",d:"Panel Full HD nuevo instalado. Incluye insumo y mano de obra",p:136850,insumo:true},
+  {id:"pantalla_fhd_premium",n:"Pantalla 14\" Full HD alta gama + instalación",d:"Panel Full HD alta gama instalado. Incluye insumo y mano de obra",p:172550,insumo:true},
+  {id:"pantalla_156_hd",n:"Pantalla 15.6\" HD + instalación",d:"Panel HD nuevo instalado. Valor incluye insumo y mano de obra",p:130900},
+  {id:"pantalla_156_fhd",n:"Pantalla 15.6\" Full HD + instalación",d:"Panel Full HD nuevo instalado. Valor incluye insumo y mano de obra",p:142800},
+  {id:"pantalla_156_premium",n:"Pantalla 15.6\" Full HD alta gama + instalación",d:"Panel Full HD alta gama instalado. Valor incluye insumo y mano de obra",p:178500},
+  {id:"bisagra_rep",n:"Reparación bisagra",d:"Adhesivo epóxico de alta resistencia — solución estructural funcional, no estética. Se advierte uso cuidadoso posterior",p:29750},
+  {id:"testeo",n:"Testeo exhaustivo completo",aiNombre:"Diagnóstico avanzado con testeo de hardware",d:"AIDA64 estrés térmico, MemTest64 RAM, CrystalDiskMark almacenamiento, benchmark gráfico, monitoreo HWMonitor",p:83300},
 ]
 function cargarCatalogo(){
   const raw=localStorage.getItem('tantecno_catalogo')
@@ -719,6 +720,12 @@ function buildCatalogoPrompt(){
 let selH=new Set(),selS=[],modo='ia'
 let folioConfirmado=null  // Guarda el folio usado en el último savePDF exitoso. null = aún no guardado.
 const fmt=n=>'$'+n.toLocaleString('es-CL')
+// Precio vigente del diagnóstico (IVA incluido): sale del catálogo; respaldo si no está.
+const DIAG_FALLBACK=35990
+function precioDiag(){
+  const it=CAT.find(x=>x.id==='diag')||CAT.find(x=>/^diagn[oó]stico t[eé]cnico/i.test(x.n||''))
+  return (it&&it.p)||DIAG_FALLBACK
+}
 const fdate=v=>{if(!v)return'—';try{return new Date(v+'T12:00:00').toLocaleDateString('es-CL',{day:'2-digit',month:'long',year:'numeric'})}catch(e){return v}}
 const toast=msg=>{const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2800)}
 const getOT=()=>parseInt(localStorage.getItem('tantecno_ot')||'3271')
@@ -827,7 +834,8 @@ REGLAS DE SERVICIOS:
 - Si el cliente menciona un precio distinto al catálogo, usa el precio mencionado por el cliente
 - El testeo exhaustivo (AIDA64, MemTest64, etc.) SOLO se incluye como "Diagnóstico avanzado con testeo de hardware" cuando el caso lo justifica: equipos con BSOD recurrentes, fallas intermitentes graves, o cuando el técnico menciona explícitamente que realizó testeo prolongado. No lo incluyas en casos simples de formateo o mantención
 - Servicios con componentes (SSD, RAM) llevan siempre en la descripción: "Sujeto a disponibilidad — plazo estimado 3 a 5 días hábiles"
-- El diagnóstico técnico de $29.900 se descuenta del total si el cliente aprueba el trabajo — mencionarlo en la descripción
+- El diagnóstico técnico de ${fmt(precioDiag())} se descuenta del total si el cliente aprueba el trabajo — mencionarlo en la descripción
+- Todos los precios del catálogo son finales, con IVA incluido: no agregues ni descuentes IVA
 
 Devuelve SOLO JSON válido sin markdown:
 {"cliente":"","equipo":"","fecha_recep":"DD-MM-YYYY o vacio","fecha_inf":"DD-MM-YYYY o vacio","estado":"","accesorios":"","tipo":"cot|post|nr","s1":"","s2":"","servicios":[{"nombre":"nombre del servicio","valor":35000,"descripcion":"detalle breve"}]}`
@@ -1061,6 +1069,7 @@ function getFilteredCat(){
   return list
 }
 function renderCat(){
+  const lblDiag=document.getElementById('diag-monto');if(lblDiag)lblDiag.textContent=fmt(precioDiag())
   const c=document.getElementById('cat-wrap');c.innerHTML=''
   const list=getFilteredCat()
   if(!list.length){
@@ -1095,11 +1104,14 @@ function cerrarModal(){
   document.getElementById('modal-insumo').style.display='none'
   _modalItem=null
 }
+// Instalación de pantalla: 25.000 neto = 29.750 con IVA. Con el costo ingresado con IVA,
+// costo*1,30 + 29.750 equivale a (costo neto*1,30 + 25.000)*1,19.
+const INSTALACION_PANTALLA=29750
 function calcModal(){
   const costo=parseInt(document.getElementById('modal-costo').value)||0
   if(!costo){document.getElementById('modal-result').innerHTML='Ingresa el costo para ver el precio final';return}
   const margen=Math.round(costo*0.30)
-  const instalacion=25000
+  const instalacion=INSTALACION_PANTALLA
   const total=costo+margen+instalacion
   document.getElementById('modal-result').innerHTML=
     `<b>Costo panel:</b> <span>${fmt(costo)}</span> + margen 30%: <span>${fmt(margen)}</span> + instalación: <span>${fmt(instalacion)}</span><br><b>Precio final: <span style="font-size:13px;">${fmt(total)}</span></b>`
@@ -1109,7 +1121,7 @@ function confirmarModal(){
   if(!costo){toast('Ingresa el costo del panel');return}
   if(!_modalItem) return
   const margen=Math.round(costo*0.30)
-  const total=costo+margen+25000
+  const total=costo+margen+INSTALACION_PANTALLA
   const item={..._modalItem, pe:total, d:_modalItem.d+' · Costo panel: '+fmt(costo)}
   selS.push(item)
   cerrarModal()
@@ -1137,7 +1149,7 @@ function renderPrevSvc(){
   const dsc=parseFloat(document.getElementById('f-dsc').value)||0
   const chkDiag=document.getElementById('chk-diag')
   const descontarDiag=chkDiag&&chkDiag.checked
-  const DIAG_AMOUNT=29900
+  const DIAG_AMOUNT=precioDiag()
   let tot=sub
   if(dsc>0){
     const d=Math.round(sub*dsc/100);tot=sub-d
@@ -1147,7 +1159,7 @@ function renderPrevSvc(){
     tot=tot-DIAG_AMOUNT
     tb.insertAdjacentHTML('beforeend',`<tr class="dscrow"><td colspan="2" style="text-align:right;">Diagnóstico previo (descontado):</td><td style="text-align:right;font-family:monospace;">– ${fmt(DIAG_AMOUNT)}</td></tr>`)
   }
-  tb.insertAdjacentHTML('beforeend',`<tr class="tot"><td colspan="2" style="text-align:right;">Total general:</td><td style="text-align:right;font-family:monospace;">${fmt(tot)}</td></tr>`)
+  tb.insertAdjacentHTML('beforeend',`<tr class="tot"><td colspan="2" style="text-align:right;">Total general (IVA incluido):</td><td style="text-align:right;font-family:monospace;">${fmt(tot)}</td></tr>`)
 }
 function limpiar(){
   if(!confirm('¿Nuevo informe? Se perderán los datos actuales.'))return
@@ -1522,7 +1534,7 @@ function armarPayloadInforme(datos){
   selS.forEach(s=>{sub+=s.pe||0})
   const dsc=servicios.descuento_pct
   let total=sub-(dsc>0?Math.round(sub*dsc/100):0)
-  if(servicios.descontar_diagnostico)total-=29900
+  if(servicios.descontar_diagnostico)total-=precioDiag()
   return {equipo,diagnostico,servicios,total}
 }
 function estadoSegunSubtipo(){
